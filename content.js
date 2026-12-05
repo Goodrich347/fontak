@@ -256,6 +256,8 @@ ${scopedSelector("[contenteditable='plaintext-only']")}${editorSelectors ? `,\n$
   }
 
   function elementArabicContent(element) {
+    // Password fields are never read; only their placeholder decides the font.
+    if (element.matches("input[type='password' i]")) return element.placeholder || "";
     if (element.matches("input, textarea")) {
       return `${element.value || ""} ${element.placeholder || ""}`;
     }

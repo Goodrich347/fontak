@@ -1,6 +1,6 @@
 # Fontak Privacy Policy | سیاست حریم خصوصی فونتک
 
-**Effective date / تاریخ اجرا:** 2026-08-10
+**Effective date / تاریخ اجرا:** 2026-12-05
 
 ## English
 
@@ -13,8 +13,9 @@ Fontak stores the following information locally in the user's Chrome profile:
 - Font files that the user explicitly imports.
 - Extension preferences, including RTL and script-selection settings.
 - Website hostnames or page paths that the user explicitly adds, together with the selected font for each rule.
+- Website domains of embedded frames (iframes) found on pages that already have a user-created rule, so the font can also be applied inside those frames.
 
-Fontak uses the current page URL only to determine whether a user-created rule should be applied. It does not read or store page text, form contents, passwords, cookies, browsing history, or authentication data.
+Fontak uses the current page URL only to determine whether a user-created rule should be applied. On pages that have a rule, Fontak checks page text locally, inside the browser, only to detect Persian, Arabic, and Urdu characters so it can apply the font to them. This includes text the user types into text fields and editors, so the font also applies while typing. This text is never stored, copied, logged, or transmitted. Fontak does not read password fields, cookies, browsing history, or authentication data.
 
 ### Data transmission and sharing
 
@@ -50,9 +51,10 @@ Privacy questions can be submitted through the [Fontak issue tracker](https://gi
 
 - فایل‌های فونتی که کاربر شخصاً وارد می‌کند؛
 - تنظیمات افزونه مانند RTL و انتخاب محدوده نویسه‌ها؛
-- نام دامنه یا مسیر صفحه‌هایی که کاربر شخصاً اضافه کرده است و فونت انتخاب‌شده برای هر قانون.
+- نام دامنه یا مسیر صفحه‌هایی که کاربر شخصاً اضافه کرده است و فونت انتخاب‌شده برای هر قانون؛
+- دامنه قاب های داخلی (iframe) صفحه هایی که کاربر برایشان قانون ساخته است، تا فونت داخل آن قاب ها هم اعمال شود.
 
-فونتک URL صفحه فعلی را فقط برای تشخیص قانون ساخته‌شده توسط کاربر بررسی می‌کند. افزونه متن صفحه، محتوای فرم‌ها، رمزهای عبور، Cookieها، تاریخچه مرور یا اطلاعات ورود را ذخیره نمی‌کند.
+فونتک URL صفحه فعلی را فقط برای تشخیص قانون ساخته شده توسط کاربر بررسی می کند. در صفحه هایی که قانون دارند، فونتک متن صفحه را فقط به صورت محلی و داخل مرورگر بررسی می کند تا حروف فارسی، عربی و اردو را پیدا کند و فونت را روی آن ها اعمال کند. این بررسی شامل متنی هم می شود که کاربر در کادرهای متن و ویرایشگرها تایپ می کند، تا فونت هنگام تایپ هم اعمال شود. این متن هرگز ذخیره، کپی، ثبت یا ارسال نمی شود. فونتک فیلدهای رمز عبور، Cookie ها، تاریخچه مرور یا اطلاعات ورود را نمی خواند.
 
 ### انتقال و اشتراک‌گذاری داده
 
