@@ -642,7 +642,10 @@ ${scopedSelector("[contenteditable='plaintext-only']")}${editorSelectors ? `,\n$
         if (activeSelective && mutation.target instanceof HTMLElement) {
           queueElementForSync(mutation.target);
         }
-        for (const node of mutation.addedNodes) enqueueScan(node);
+        for (const node of mutation.addedNodes) {
+          enqueueScan(node);
+          if (IS_TOP_FRAME && mayContainFrame(node)) scheduleFrameReport();
+        }
       }
     });
 
@@ -682,6 +685,55 @@ ${scopedSelector("[contenteditable='plaintext-only']")}${editorSelectors ? `,\n$
     enqueueScan(root.nodeType === Node.DOCUMENT_NODE ? root.documentElement : root);
   }
 
+  // Cross-origin iframes (e.g. muse.ai chat "pages") need their own access
+  // and scripts. Only the top frame reports them; the background decides.
+  const IS_TOP_FRAME = (() => {
+    try {
+      return window.top === window;
+    } catch (_) {
+      return false;
+    }
+  })();
+  const reportedFrameOrigins = new Set();
+  let frameReportTimer = null;
+
+  function collectFrameOrigins() {
+    const origins = new Set();
+    for (const frame of document.querySelectorAll("iframe[src], frame[src]")) {
+      try {
+        const url = new URL(frame.src, location.href);
+        if (!["http:", "https:"].includes(url.protocol)) continue;
+        if (url.origin !== location.origin) origins.add(url.origin);
+      } catch (_) {
+        // Ignore malformed frame URLs.
+      }
+    }
+    return origins;
+  }
+
+  function reportFrameOrigins() {
+    frameReportTimer = null;
+    if (!IS_TOP_FRAME || !activeCss) return;
+    const fresh = [...collectFrameOrigins()].filter(
+      (origin) => !reportedFrameOrigins.has(origin)
+    );
+    if (!fresh.length) return;
+    for (const origin of fresh) reportedFrameOrigins.add(origin);
+    chrome.runtime.sendMessage({ type: "FONTAK_FRAME_ORIGINS", origins: fresh })
+      .catch(() => {});
+  }
+
+  function scheduleFrameReport() {
+    if (!IS_TOP_FRAME || frameReportTimer !== null) return;
+    frameReportTimer = setTimeout(reportFrameOrigins, 400);
+  }
+
+  function mayContainFrame(node) {
+    return node.nodeType === Node.ELEMENT_NODE &&
+      (node.tagName === "IFRAME" || node.tagName === "FRAME" ||
+        Boolean(node.firstElementChild && node.querySelector("iframe, frame")));
+  }
+
   function handleEditableInput(event) {
     if (!activeSelective) return;
     const target = event.target;
@@ -709,6 +761,7 @@ ${scopedSelector("[contenteditable='plaintext-only']")}${editorSelectors ? `,\n$
 
       document.dispatchEvent(new CustomEvent(SHADOW_BRIDGE_ENABLE));
       styleRoot(document);
+      scheduleFrameReport();
     } catch (_) {
       removeStyles();
     }

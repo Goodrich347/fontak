@@ -281,7 +281,45 @@ async function loadCurrentPage() {
     currentPage.permissionGranted = await chrome.permissions.contains({
       origins: [`${currentPage.origin}/*`]
     });
+    currentPage.frameOrigins = await discoverFrameOrigins(tab.id, currentPage.origin);
   }
+}
+
+function frameOriginList(values, pageOrigin) {
+  const origins = new Set();
+  for (const value of values) {
+    try {
+      const url = new URL(value);
+      if (["http:", "https:"].includes(url.protocol) && url.origin !== pageOrigin) {
+        origins.add(url.origin);
+      }
+    } catch (_) {
+      // Ignore malformed frame URLs.
+    }
+  }
+  return [...origins].slice(0, 12);
+}
+
+// Cross-origin iframes on the page (e.g. muse.ai chat "pages" served from
+// htmlpreview.s.metaaiusercontent.com). Saving the rule asks for their access
+// too, so they keep the font after a reload or when new ones appear.
+async function discoverFrameOrigins(tabId, pageOrigin) {
+  const found = [];
+  const { seenFrameOrigins } = await chrome.storage.local.get({ seenFrameOrigins: {} });
+  found.push(...(seenFrameOrigins?.[pageOrigin] || []));
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => [
+        location.href,
+        ...[...document.querySelectorAll("iframe[src], frame[src]")].map((frame) => frame.src)
+      ]
+    });
+    for (const result of results || []) found.push(...(result.result || []));
+  } catch (_) {
+    // No access to the tab yet (e.g. chrome:// pages); stored reports still count.
+  }
+  return frameOriginList(found, pageOrigin);
 }
 
 async function loadAllSitesAccess() {
@@ -520,8 +558,9 @@ async function handleFontFiles(files) {
 
 async function saveCurrentSite() {
   if (!currentPage || !elements.siteFont.value) return;
+  const frameOrigins = currentPage.frameOrigins || [];
   const granted = await chrome.permissions.request({
-    origins: [`${currentPage.origin}/*`]
+    origins: [`${currentPage.origin}/*`, ...frameOrigins.map((origin) => `${origin}/*`)]
   });
   if (!granted) {
     setStatus("بدون اجازه این سایت، فونتک نمی‌تواند فونت را اعمال کند.", true);
@@ -535,6 +574,9 @@ async function saveCurrentSite() {
     ? `${currentPage.hostname}${currentPage.path}`
     : currentPage.hostname;
 
+  const previousFrames = state.siteRules
+    .filter((rule) => rule.id === editingRuleId || (rule.matchType === matchType && rule.value === value))
+    .flatMap((rule) => rule.frameOrigins || []);
   state.siteRules = state.siteRules.filter((rule) => {
     if (rule.id === editingRuleId) return false;
     return !(rule.matchType === matchType && rule.value === value);
@@ -545,6 +587,7 @@ async function saveCurrentSite() {
     value,
     label,
     fontId: elements.siteFont.value,
+    frameOrigins: [...new Set([...previousFrames, ...frameOrigins])].slice(0, 12),
     addedAt: Date.now()
   };
   state.siteRules.unshift(rule);

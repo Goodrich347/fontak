@@ -79,6 +79,151 @@ function scriptIds(origin) {
   };
 }
 
+// Embedded frames from another origin (e.g. muse.ai renders chat "pages" in
+// iframes on htmlpreview.s.metaaiusercontent.com). Registered scripts for the
+// top site never reach those frames, so each rule remembers its frame origins
+// and gets its own frame-only scripts. The payload is still decided by the
+// top-level tab URL, so these scripts do nothing when the frame is opened alone.
+const FRAME_SCRIPT_PREFIX = "fontak_frame_";
+const MAX_FRAME_ORIGINS = 12;
+
+function frameScriptIds(origin) {
+  const suffix = originHash(origin);
+  return {
+    main: `${FRAME_SCRIPT_PREFIX}main_${suffix}`,
+    content: `${FRAME_SCRIPT_PREFIX}content_${suffix}`
+  };
+}
+
+function cleanOrigin(raw) {
+  try {
+    const url = new URL(raw);
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    return url.origin;
+  } catch (_) {
+    return null;
+  }
+}
+
+function cleanOriginList(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.map(cleanOrigin).filter(Boolean))].slice(0, MAX_FRAME_ORIGINS);
+}
+
+let frameSyncChain = Promise.resolve();
+
+function syncFrameScripts() {
+  frameSyncChain = frameSyncChain.then(syncFrameScriptsNow).catch((error) => {
+    console.warn("Fontak: could not sync frame scripts.", error);
+  });
+  return frameSyncChain;
+}
+
+async function syncFrameScriptsNow() {
+  const { siteRules } = await chrome.storage.local.get({ siteRules: [] });
+  const wanted = new Map();
+  for (const rule of siteRules) {
+    for (const origin of cleanOriginList(rule.frameOrigins)) {
+      const granted = await chrome.permissions.contains({
+        origins: [originPattern(origin)]
+      });
+      if (granted) wanted.set(origin, frameScriptIds(origin));
+    }
+  }
+
+  const registered = await chrome.scripting.getRegisteredContentScripts();
+  const registeredIds = new Set(registered.map((script) => script.id));
+  const wantedIds = new Set([...wanted.values()].flatMap((ids) => [ids.main, ids.content]));
+
+  const stale = [...registeredIds].filter(
+    (id) => id.startsWith(FRAME_SCRIPT_PREFIX) && !wantedIds.has(id)
+  );
+  if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
+
+  const missing = [];
+  for (const [origin, ids] of wanted) {
+    const pattern = originPattern(origin);
+    if (!registeredIds.has(ids.main)) {
+      missing.push({
+        id: ids.main,
+        matches: [pattern],
+        js: ["page-bridge.js"],
+        runAt: "document_start",
+        allFrames: true,
+        matchOriginAsFallback: true,
+        persistAcrossSessions: true,
+        world: "MAIN"
+      });
+    }
+    if (!registeredIds.has(ids.content)) {
+      missing.push({
+        id: ids.content,
+        matches: [pattern],
+        js: ["content.js"],
+        runAt: "document_start",
+        allFrames: true,
+        matchOriginAsFallback: true,
+        persistAcrossSessions: true,
+        world: "ISOLATED"
+      });
+    }
+  }
+  if (missing.length) await chrome.scripting.registerContentScripts(missing);
+}
+
+async function injectIntoTab(tabId) {
+  await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    files: ["page-bridge.js"],
+    world: "MAIN",
+    injectImmediately: true
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    files: ["content.js"],
+    world: "ISOLATED",
+    injectImmediately: true
+  });
+}
+
+// The top frame reports cross-origin iframes it sees. They are remembered per
+// site so the popup can ask for access; if access already exists (e.g. the
+// one-time all-sites access), the frames are wired up right away.
+async function handleFrameReport(sender, rawOrigins) {
+  if (sender.frameId !== 0 || !sender.tab?.url) return;
+  const topOrigin = cleanOrigin(sender.tab.url);
+  if (!topOrigin) return;
+  const reported = cleanOriginList(rawOrigins).filter((origin) => origin !== topOrigin);
+  if (!reported.length) return;
+
+  const stored = await chrome.storage.local.get({ seenFrameOrigins: {}, siteRules: [] });
+  const seen = stored.seenFrameOrigins || {};
+  const known = new Set(seen[topOrigin] || []);
+  const fresh = reported.filter((origin) => !known.has(origin));
+  if (fresh.length) {
+    seen[topOrigin] = [...known, ...fresh].slice(-MAX_FRAME_ORIGINS);
+    await chrome.storage.local.set({ seenFrameOrigins: seen });
+  }
+
+  const rule = findRule(stored.siteRules, sender.tab.url);
+  if (!rule) return;
+  const ruleFrames = new Set(cleanOriginList(rule.frameOrigins));
+  const addable = [];
+  for (const origin of reported) {
+    if (ruleFrames.has(origin)) continue;
+    const granted = await chrome.permissions.contains({ origins: [originPattern(origin)] });
+    if (granted) addable.push(origin);
+  }
+  if (!addable.length) return;
+
+  const siteRules = stored.siteRules.map((item) => item.id === rule.id
+    ? { ...item, frameOrigins: cleanOriginList([...ruleFrames, ...addable]) }
+    : item);
+  await chrome.storage.local.set({ siteRules });
+  await syncFrameScripts();
+  if (Number.isInteger(sender.tab.id)) await injectIntoTab(sender.tab.id);
+}
+
 async function enableOrigin(origin, tabId) {
   const pattern = originPattern(origin);
   const ids = scriptIds(origin);
@@ -113,21 +258,9 @@ async function enableOrigin(origin, tabId) {
   }
 
   if (missing.length) await chrome.scripting.registerContentScripts(missing);
+  await syncFrameScripts();
 
-  if (Number.isInteger(tabId)) {
-    await chrome.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ["page-bridge.js"],
-      world: "MAIN",
-      injectImmediately: true
-    });
-    await chrome.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ["content.js"],
-      world: "ISOLATED",
-      injectImmediately: true
-    });
-  }
+  if (Number.isInteger(tabId)) await injectIntoTab(tabId);
 }
 
 async function unregisterOrigin(origin) {
@@ -166,6 +299,7 @@ async function reconcileRuleOrigins() {
     if (granted) await enableOrigin(origin);
     else await unregisterOrigin(origin);
   }
+  await syncFrameScripts();
 }
 
 function restoreRuleOrigins() {
@@ -313,6 +447,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "FONTAK_FRAME_ORIGINS") {
+    handleFrameReport(sender, message.origins)
+      .catch((error) => console.warn("Fontak: frame report failed.", error))
+      .finally(() => sendResponse({ ok: true }));
+    return true;
+  }
+
   if (message?.type !== "PFE_GET_FONT") return false;
 
   getPayload(sender)
@@ -330,6 +471,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     cachedLibraryRevision = null;
     fontCache.clear();
   }
+  if (areaName === "local" && changes.siteRules) syncFrameScripts();
 });
 
 chrome.runtime.onStartup.addListener(restoreRuleOrigins);
