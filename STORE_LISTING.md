@@ -1,6 +1,6 @@
 # Fontak — Chrome Web Store Listing
 
-قبل از انتشار، تمام عبارت‌های `YOUR_GITHUB_USERNAME`، `YOUR_PUBLISHER_NAME` و `YOUR_EMAIL@example.com` را جایگزین کنید.
+نسخه بسته فروشگاه: `2.5.4` — فایل `fontak-chrome-store-v2.5.4.zip` (بدون فیلد `key`؛ Chrome Web Store آن را نمی پذیرد).
 
 ## Product details — فارسی
 
@@ -26,7 +26,8 @@
 - تغییر فونت فقط برای نویسه‌های فارسی، عربی و اردو
 - حفظ فونت زبان‌های دیگر، آیکون‌ها و قطعه‌های کد
 - راست‌به‌چپ کردن اختیاری صفحه‌های انتخاب‌شده
-- پشتیبانی از iframeهای هم‌مبدأ و Shadow DOMهای باز
+- پشتیبانی از Shadow DOM باز و iframe ها، حتی iframe هایی که از دامنه دیگری لود می شوند (مثل صفحه های ساخته شده داخل چت)
+- فونت داخلی Vazirmatn، آماده استفاده بدون بارگذاری فایل
 - اعمال زنده و بدون Reload با پردازش غیرمسدودکننده در Gmail و برنامه‌های وب پویا
 - توقف موقت تمام قوانین با یک کلید
 - دسترسی اختیاری یک‌باره به همه سایت‌ها برای حذف درخواست‌های تکراری مجوز
@@ -68,7 +69,8 @@ Key features:
 - Replace only Persian, Arabic, and Urdu Unicode characters
 - Preserve fonts used by other languages, icons, and code blocks
 - Optionally force RTL direction on selected pages
-- Support open Shadow DOM and same-origin iframe content
+- Support open Shadow DOM and iframes, including embedded frames loaded from another domain (e.g. pages rendered inside AI chat apps)
+- Bundled Vazirmatn font, ready to use without importing a file
 - Apply changes live without a reload using non-blocking processing on Gmail and dynamic web apps
 - Pause every saved rule with one switch
 - Optionally grant all-sites access once to avoid future per-site permission prompts
@@ -102,7 +104,7 @@ Required to inject Fontak's packaged font and optional RTL scripts into a websit
 
 ### Permission justification — optional host access
 
-By default, Fontak requests access to one `http://` or `https://` origin only when the user clicks the activation button for that website. Users may alternatively enable an explicit one-time all-sites permission from Fontak's settings to avoid future per-site prompts. Even with that optional grant, Fontak modifies only websites or pages that the user saves as rules. Blanket access is never requested during installation.
+By default, Fontak requests access to one `http://` or `https://` origin only when the user clicks the activation button for that website. Users may alternatively enable an explicit one-time all-sites permission from Fontak's settings to avoid future per-site prompts. Even with that optional grant, Fontak modifies only websites or pages that the user saves as rules. If the saved page embeds iframes from another origin (for example, chat apps that render generated pages on a separate preview domain), Fontak includes those frame origins in the same user-initiated permission request so the font also applies inside them. Blanket access is never requested during installation.
 
 ### Data-use declaration
 
@@ -114,9 +116,7 @@ By default, Fontak requests access to one `http://` or `https://` origin only wh
 
 ### Privacy policy URL
 
-`https://YOUR_GITHUB_USERNAME.github.io/fontak/PRIVACY.html`
-
-GitHub Pages باید قبل از ثبت این URL فعال شده باشد.
+`https://goodrich347.github.io/fontak/PRIVACY.html`
 
 ## Distribution
 
@@ -127,16 +127,16 @@ GitHub Pages باید قبل از ثبت این URL فعال شده باشد.
 
 ## Optional URLs
 
-- Homepage: `https://github.com/YOUR_GITHUB_USERNAME/fontak`
-- Support: `https://github.com/YOUR_GITHUB_USERNAME/fontak/issues`
-- Privacy: `https://YOUR_GITHUB_USERNAME.github.io/fontak/PRIVACY.html`
+- Homepage: `https://github.com/Goodrich347/fontak`
+- Support: `https://github.com/Goodrich347/fontak/issues`
+- Privacy: `https://goodrich347.github.io/fontak/PRIVACY.html`
 
 ## Test instructions for reviewer
 
 1. Open any regular `https://` webpage.
-2. Open Fontak and go to the Fonts tab.
-3. Import any local TTF, OTF, WOFF, or WOFF2 font file.
-4. Return to the Current Site tab, select the imported font, choose Entire Site or This Page Only, and save the rule.
+2. Open Fontak. The bundled Vazirmatn font is already available; optionally import any local TTF, OTF, WOFF, or WOFF2 font from the Fonts tab.
+3. A Persian test sentence: سلام دنیا، این یک متن آزمایشی است.
+4. On the Current Site tab, select a font, choose Entire Site or This Page Only, and save the rule.
 5. Confirm that the selected page uses the imported font.
 6. Enable the Persian/Arabic/Urdu-only option and verify that Latin characters retain their original font.
 7. Enable RTL and confirm that the saved page direction becomes right-to-left.
@@ -153,30 +153,6 @@ No account or test credentials are required.
 
 ## Release
 
-- Tag: `v2.4.0`
-- Title: `Fontak v2.4.0 — Vazirmatn by default and security hardening`
-- Release notes:
-
-```text
-Fontak 2.4.0 bundles Vazirmatn as the default font for new installs and hardens privileged messaging and content-script data exposure.
-
-- Vazirmatn is ready to use without uploading a font file.
-- Existing users keep their current default font after upgrading.
-- Privileged management messages are accepted only from Fontak's own extension pages.
-- Content scripts receive only the display settings they require.
-- An explicit extension Content Security Policy is now declared.
-
-Fontak still applies fonts only to URLs explicitly saved by the user.
-
-- Local multi-font library
-- Per-site and per-page font rules
-- Persian, Arabic and Urdu Unicode filtering
-- Optional RTL mode
-- Icon and code-font protection
-- Non-blocking, incremental DOM processing without a page reload
-- Batched live-update handling for Gmail, Google Docs, YouTube, ChatGPT, Gemini, Slack, WhatsApp Web, Telegram Web, X, LinkedIn and Discord
-- Root-level RTL that avoids writing inline direction styles across every page element
-- No analytics, tracking or external data transfer
-- Per-site optional permissions instead of blanket website access
-- Optional one-time all-sites permission for users who prefer fewer prompts
-```
+- Tag: `v2.5.4`
+- Title: `Fontak v2.5.4 — Fonts inside cross-origin iframes (muse.ai pages)`
+- Release notes: see `CHANGELOG.md` and the GitHub release.
