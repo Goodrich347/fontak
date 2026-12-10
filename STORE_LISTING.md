@@ -1,6 +1,6 @@
 # Fontak — Chrome Web Store Listing
 
-نسخه بسته فروشگاه: `2.5.4` — فایل `fontak-chrome-store-v2.5.4.zip` (بدون فیلد `key`؛ Chrome Web Store آن را نمی پذیرد).
+نسخه بسته فروشگاه: `2.6.0` — فایل `fontak-chrome-store-v2.6.0.zip` (بدون فیلد `key`؛ Chrome Web Store آن را نمی پذیرد).
 
 ## Product details — فارسی
 
@@ -16,7 +16,7 @@
 
 فونتک یک کتابخانه فونت شخصی برای مرورگر Chrome است. فونت‌های دلخواه خود را اضافه کنید و مشخص کنید هر فونت روی کدام سایت یا صفحه نمایش داده شود.
 
-فونتک به‌صورت پیش‌فرض هیچ سایتی را تغییر نمی‌دهد. هر قانون فقط بعد از انتخاب صریح شما ساخته می‌شود و تمام فایل‌ها و تنظیمات روی دستگاه خودتان باقی می‌مانند.
+فونتک به‌صورت پیش‌فرض هیچ سایتی را تغییر نمی‌دهد. هر قانون فقط بعد از انتخاب صریح شما ساخته می‌شود و تمام فایل‌ها و تنظیمات روی دستگاه خودتان باقی می‌مانند. کلید راست چین هوشمند هم فقط تب فعلی را، تا وقتی صفحه تازه نشده، تغییر می دهد.
 
 امکانات اصلی:
 
@@ -25,7 +25,6 @@
 - اجرای قانون روی کل دامنه یا فقط یک صفحه مشخص
 - تغییر فونت فقط برای نویسه‌های فارسی، عربی و اردو
 - حفظ فونت زبان‌های دیگر، آیکون‌ها و قطعه‌های کد
-- راست‌به‌چپ کردن اختیاری صفحه‌های انتخاب‌شده
 - پشتیبانی از Shadow DOM باز و iframe ها، حتی iframe هایی که از دامنه دیگری لود می شوند (مثل صفحه های ساخته شده داخل چت)
 - فونت های داخلی وزیرمتن و دستخط، آماده استفاده بدون بارگذاری فایل
 - راست چین هوشمند فقط برای بلوک های فارسی با کلید `Option+R` و افکت های شیشه و ماتریکس
@@ -61,7 +60,7 @@ Assign your own Persian, Arabic, or Urdu fonts and optional RTL layout to select
 
 Fontak is a local font library for Chrome. Import your own font files and choose exactly which website or page should use each font.
 
-Fontak does not modify every website by default. A rule is created only after the user explicitly selects a font and adds the current website or page. Fonts, rules, and preferences remain on the user's device.
+Fontak does not modify every website by default. A rule is created only after the user explicitly selects a font and adds the current website or page. Fonts, rules, and preferences remain on the user's device. The smart right-align shortcut only changes the current tab until it is reloaded.
 
 Key features:
 
@@ -70,7 +69,6 @@ Key features:
 - Apply a rule to an entire domain or one specific page
 - Replace only Persian, Arabic, and Urdu Unicode characters
 - Preserve fonts used by other languages, icons, and code blocks
-- Optionally force RTL direction on selected pages
 - Support open Shadow DOM and iframes, including embedded frames loaded from another domain (e.g. pages rendered inside AI chat apps)
 - Bundled Vazirmatn and Dastkhat fonts, ready to use without importing a file
 - Smart right-align for Persian blocks only, with an Option+R shortcut and glass or matrix effects
