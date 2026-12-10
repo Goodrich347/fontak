@@ -7,149 +7,154 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main class="app-shell">
-      <header class="app-header">
-        <div class="brand-mark" aria-hidden="true">
-          <span>ف</span>
-          <i></i>
-        </div>
-        <div class="brand-copy">
-          <h1>فونتک</h1>
-          <p>هر سایت، با فونت خودش</p>
-        </div>
-        <label class="master-switch" title="توقف یا اجرای همه قوانین">
-          <input id="enabled" type="checkbox" />
-          <span></span>
-        </label>
+    <div class="app">
+      <header class="top">
+        <div class="mark" aria-hidden="true"><span>ف</span><i></i></div>
+        <h1>فونتک</h1>
+        <button id="themeButton" class="icon-button" type="button" title="تم روشن یا تیره" aria-label="تم روشن یا تیره">☾</button>
+        <button id="settingsButton" class="icon-button" type="button" title="تنظیمات" aria-label="تنظیمات">⚙</button>
       </header>
 
-      <nav class="tabs" aria-label="بخش‌های افزونه">
-        <button class="tab-button active" data-tab="site" type="button">این سایت</button>
-        <button class="tab-button" data-tab="fonts" type="button">
-          فونت‌ها <b id="fontCount">۰</b>
-        </button>
-        <button class="tab-button" data-tab="rules" type="button">
-          آدرس‌ها <b id="ruleCount">۰</b>
-        </button>
-      </nav>
+      <main class="scroll">
+        <div id="pausedNote" class="paused-note" hidden>
+          <span>فونتک موقتا خاموش است.</span>
+          <button id="resume" class="link" type="button">روشن کردن</button>
+        </div>
 
-      <section id="sitePanel" class="tab-panel active" data-panel="site">
         <div id="restrictedSite" class="empty-message" hidden>
           <span>×</span>
           <strong>این صفحه قابل تغییر نیست</strong>
-          <p>Chrome اجازه اجرای افزونه روی صفحه‌های داخلی و فروشگاه را نمی‌دهد.</p>
+          <p>Chrome اجازه اجرای افزونه روی صفحه های داخلی و فروشگاه را نمی دهد.</p>
         </div>
 
-        <div id="currentSiteContent">
-          <section class="site-card">
-            <div class="site-heading">
-              <span id="siteInitial" class="site-initial">و</span>
-              <div>
-                <small>آدرس فعلی</small>
-                <strong id="siteHost">—</strong>
-                <p id="sitePath">—</p>
+        <div id="siteContent">
+          <section class="site">
+            <div id="siteInitial" class="fav">و</div>
+            <div class="site-copy">
+              <strong id="siteHost">—</strong>
+              <div class="scope" id="scope" role="radiogroup" aria-label="محدوده اجرا">
+                <button type="button" data-scope="site" class="on">کل سایت</button>
+                <button type="button" data-scope="page">فقط این صفحه</button>
               </div>
-              <span id="siteBadge" class="badge">غیرفعال</span>
             </div>
-
-            <label class="field">
-              <span>فونت این آدرس</span>
-              <select id="siteFont"></select>
+            <label class="power" title="فونتک روی این سایت">
+              <input id="sitePower" type="checkbox" aria-label="فونتک روی این سایت" />
+              <span></span>
             </label>
+          </section>
+          <p id="siteHint" class="site-hint"></p>
 
-            <fieldset class="scope-field">
-              <legend>محدوده اجرا</legend>
-              <div class="segmented">
-                <label>
-                  <input id="scopeSite" name="scope" type="radio" value="site" checked />
-                  <span>کل سایت</span>
-                </label>
-                <label>
-                  <input id="scopePage" name="scope" type="radio" value="page" />
-                  <span>فقط این صفحه</span>
-                </label>
-              </div>
-            </fieldset>
-
-            <p id="sitePreview" class="site-preview">سلام دنیا! فونتک اینجاست.</p>
-
-            <div class="site-actions">
-              <button id="saveSite" class="primary-button" type="button">فعال‌کردن برای این سایت</button>
-              <button id="removeSite" class="secondary-button danger" type="button" hidden>حذف قانون</button>
+          <section class="sec">
+            <div class="sec-head">
+              <h2>فونت فارسی</h2>
+              <label class="size-inline" title="اندازه حروف فارسی، بدون به هم ریختن چیدمان">
+                <span>اندازه</span>
+                <input id="faScale" type="range" min="90" max="130" step="5" value="100" aria-label="اندازه فارسی" />
+                <output id="faScaleOut">۱۰۰٪</output>
+              </label>
             </div>
+            <div id="faTiles" class="tiles"></div>
           </section>
 
-          <section class="settings-card">
-            <label>
-              <span>
-                <strong>فقط خط فارسی، عربی و اردو</strong>
-                <small>فونت زبان‌های دیگر حفظ می‌شود</small>
-              </span>
-              <input id="arabicScriptOnly" type="checkbox" />
-            </label>
-            <label>
-              <span>
-                <strong>راست‌به‌چپ کردن صفحه</strong>
-                <small>جهت صفحه‌های ذخیره‌شده را RTL می‌کند</small>
-              </span>
-              <input id="forceRtl" type="checkbox" />
-            </label>
-            <label>
-              <span>
-                <strong>دسترسی یک‌باره به همه سایت‌ها</strong>
-                <small>دیگر برای هر سایت جداگانه اجازه نمی‌پرسد</small>
-              </span>
-              <input id="allSitesAccess" type="checkbox" />
-            </label>
-            <details>
-              <summary>تنظیمات بیشتر</summary>
-              <label>
-                <span><strong>حفاظت از آیکون‌ها</strong></span>
-                <input id="protectIcons" type="checkbox" />
-              </label>
-              <label>
-                <span><strong>حفظ فونت کدها</strong></span>
-                <input id="protectCode" type="checkbox" />
-              </label>
-            </details>
+          <section class="sec">
+            <div class="sec-head"><h2>فونت انگلیسی</h2><small>فقط حروف و اعداد لاتین</small></div>
+            <div id="enTiles" class="tiles"></div>
+          </section>
+
+          <section class="sec">
+            <div class="sec-head"><h2>جهت متن</h2><small id="dirState">حالت اصلی سایت</small></div>
+            <div class="dir">
+              <div id="dirSeg" class="seg" role="radiogroup" aria-label="جهت متن">
+                <button type="button" data-dir="original" class="on"><span class="lines l"><i></i><i></i><i></i></span>حالت اصلی</button>
+                <button type="button" data-dir="rtl"><span class="lines r"><i></i><i></i><i></i></span>راست چین هوشمند</button>
+              </div>
+              <div id="fxPicker" class="fx" role="radiogroup" aria-label="افکت جابه جایی">
+                <button type="button" data-effect="glass"><span class="thumb t-glass"><i></i><i></i><i></i><b></b></span>شیشه</button>
+                <button type="button" data-effect="matrix"><span class="thumb t-matrix"><em></em><em></em><em></em><em></em></span>ماتریکس</button>
+                <button type="button" data-effect="none"><span class="thumb t-none"><i></i><i></i><i></i></span>بدون افکت</button>
+              </div>
+              <p id="reducedNote" class="note" hidden>کاهش حرکت در سیستم روشن است؛ افکت ها نمایش داده نمی شوند.</p>
+              <div class="dir-foot">
+                <span class="keys"><span id="shortcutKeys" class="keycaps"></span><small>سوییچ سریع در همین تب</small></span>
+                <button id="changeKey" class="link" type="button">تغییر کلید</button>
+              </div>
+            </div>
           </section>
         </div>
+      </main>
+
+      <div id="status" class="status" role="status" aria-live="polite" hidden>
+        <span id="statusText"></span>
+        <button id="undo" class="link" type="button" hidden>برگرد</button>
+      </div>
+
+      <nav class="dock">
+        <button id="openLibrary" type="button">کتابخانه <b id="fontCount">۰</b></button>
+        <button id="openSites" type="button">سایت ها <b id="ruleCount">۰</b></button>
+        <button id="openSettings" type="button">تنظیمات</button>
+      </nav>
+
+      <div id="scrim" class="scrim"></div>
+
+      <section id="settingsSheet" class="sheet" aria-label="تنظیمات">
+        <div class="grab"></div>
+        <h3>تنظیمات</h3>
+        <div class="row">
+          <span><strong>تم</strong><small>خودکار از حالت سیستم پیروی می کند</small></span>
+          <div id="themeSeg" class="theme-seg">
+            <button type="button" data-theme="auto">خودکار</button>
+            <button type="button" data-theme="light">روشن</button>
+            <button type="button" data-theme="dark">تیره</button>
+          </div>
+        </div>
+        <label class="row">
+          <span><strong>فونتک روشن باشد</strong><small>خاموش کردن، همه سایت ها را موقتا متوقف می کند</small></span>
+          <span class="sw"><input id="enabled" type="checkbox" /><span></span></span>
+        </label>
+        <label class="row">
+          <span><strong>اعلان کوچک روی صفحه</strong><small>بعد از زدن کلید، چند لحظه پایین صفحه</small></span>
+          <span class="sw"><input id="showToast" type="checkbox" /><span></span></span>
+        </label>
+        <label class="row">
+          <span><strong>فقط خط فارسی، عربی و اردو</strong><small>فونت زبان های دیگر حفظ می شود</small></span>
+          <span class="sw"><input id="arabicScriptOnly" type="checkbox" /><span></span></span>
+        </label>
+        <label class="row">
+          <span><strong>حفاظت از آیکون ها</strong><small>فونت آیکون ها دست نمی خورد</small></span>
+          <span class="sw"><input id="protectIcons" type="checkbox" /><span></span></span>
+        </label>
+        <label class="row">
+          <span><strong>حفظ فونت کدها</strong><small>بلوک های کد با فونت خودشان می مانند</small></span>
+          <span class="sw"><input id="protectCode" type="checkbox" /><span></span></span>
+        </label>
+        <label class="row">
+          <span><strong>دسترسی یک باره به همه سایت ها</strong><small>دیگر برای هر سایت جداگانه اجازه نمی پرسد</small></span>
+          <span class="sw"><input id="allSitesAccess" type="checkbox" /><span></span></span>
+        </label>
       </section>
 
-      <section id="fontsPanel" class="tab-panel" data-panel="fonts">
-        <div class="panel-heading">
-          <div>
-            <h2>کتابخانه فونت</h2>
-            <p>هر تعداد فونت که خواستی اضافه کن.</p>
-          </div>
+      <section id="librarySheet" class="sheet" aria-label="کتابخانه فونت">
+        <div class="grab"></div>
+        <div class="sheet-head">
+          <h3>کتابخانه فونت</h3>
           <button id="pickFont" class="add-button" type="button">+ افزودن فونت</button>
-          <input id="fontFile" type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" multiple hidden />
         </div>
+        <input id="fontFile" type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" multiple hidden />
         <div id="fontList" class="item-list"></div>
-        <div id="emptyFonts" class="empty-message compact">
-          <span>آ</span>
-          <strong>هنوز فونتی اینجا نیست</strong>
-          <p>فرمت‌های WOFF2، WOFF، TTF و OTF تا حجم ۱۰ مگابایت پشتیبانی می‌شوند.</p>
-        </div>
+        <p class="note">فرمت های WOFF2، WOFF، TTF و OTF تا حجم ۱۰ مگابایت.</p>
       </section>
 
-      <section id="rulesPanel" class="tab-panel" data-panel="rules">
-        <div class="panel-heading">
-          <div>
-            <h2>آدرس‌های ذخیره‌شده</h2>
-            <p>افزونه فقط روی همین فهرست اجرا می‌شود.</p>
-          </div>
-        </div>
+      <section id="sitesSheet" class="sheet" aria-label="سایت های ذخیره شده">
+        <div class="grab"></div>
+        <h3>سایت های ذخیره شده</h3>
         <div id="ruleList" class="item-list"></div>
         <div id="emptyRules" class="empty-message compact">
           <span>◎</span>
           <strong>هنوز سایتی اضافه نشده</strong>
-          <p>به تب «این سایت» برو و برای صفحه فعلی یک فونت انتخاب کن.</p>
+          <p>روی هر سایت، یک فونت را انتخاب کن تا اینجا ذخیره شود.</p>
         </div>
       </section>
-
-      <div id="status" class="status" role="status" aria-live="polite"></div>
-    </main>
+    </div>
 
     <script src="popup.js"></script>
   </body>

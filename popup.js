@@ -5,16 +5,35 @@ const LEGACY_FONT_KEY = "active-font";
 const MAX_FONT_SIZE = 10 * 1024 * 1024;
 const ALL_SITE_PATTERNS = ["https://*/*", "http://*/*"];
 const BUILTIN_FONT_ID = "fontak-vazirmatn";
-const BUILTIN_FONT_PATH = "assets/Vazirmatn-Regular.woff2";
-const BUILTIN_FONT_META = {
-  id: BUILTIN_FONT_ID,
-  name: "وزیرمتن",
-  fileName: "Vazirmatn-Regular.woff2",
-  size: 50684,
-  format: "woff2",
-  updatedAt: 0,
-  builtIn: true
-};
+const BUILTIN_FONTS = [
+  {
+    path: "assets/Vazirmatn-Regular.woff2",
+    meta: {
+      id: BUILTIN_FONT_ID,
+      name: "وزیرمتن",
+      fileName: "Vazirmatn-Regular.woff2",
+      size: 50684,
+      format: "woff2",
+      updatedAt: 0,
+      builtIn: true
+    }
+  },
+  {
+    path: "assets/DastkhatBar-Variable.woff2",
+    meta: {
+      id: "fontak-dastkhat-bar",
+      name: "دستخط",
+      fileName: "DastkhatBar-Variable.woff2",
+      size: 150768,
+      format: "woff2",
+      updatedAt: 0,
+      builtIn: true
+    }
+  }
+];
+const DIR_EFFECTS = ["glass", "matrix", "none"];
+const THEMES = ["auto", "light", "dark"];
+const THEME_CACHE_KEY = "fontak-theme";
 
 const FONT_TYPES = {
   woff2: { mime: "font/woff2", format: "woff2" },
@@ -23,40 +42,62 @@ const FONT_TYPES = {
   otf: { mime: "font/otf", format: "opentype" }
 };
 
+const $ = (selector) => document.querySelector(selector);
 const elements = {
-  enabled: document.querySelector("#enabled"),
-  fontCount: document.querySelector("#fontCount"),
-  ruleCount: document.querySelector("#ruleCount"),
-  restrictedSite: document.querySelector("#restrictedSite"),
-  currentSiteContent: document.querySelector("#currentSiteContent"),
-  siteInitial: document.querySelector("#siteInitial"),
-  siteHost: document.querySelector("#siteHost"),
-  sitePath: document.querySelector("#sitePath"),
-  siteBadge: document.querySelector("#siteBadge"),
-  siteFont: document.querySelector("#siteFont"),
-  scopeSite: document.querySelector("#scopeSite"),
-  scopePage: document.querySelector("#scopePage"),
-  sitePreview: document.querySelector("#sitePreview"),
-  saveSite: document.querySelector("#saveSite"),
-  removeSite: document.querySelector("#removeSite"),
-  arabicScriptOnly: document.querySelector("#arabicScriptOnly"),
-  forceRtl: document.querySelector("#forceRtl"),
-  allSitesAccess: document.querySelector("#allSitesAccess"),
-  protectIcons: document.querySelector("#protectIcons"),
-  protectCode: document.querySelector("#protectCode"),
-  pickFont: document.querySelector("#pickFont"),
-  fontFile: document.querySelector("#fontFile"),
-  fontList: document.querySelector("#fontList"),
-  emptyFonts: document.querySelector("#emptyFonts"),
-  ruleList: document.querySelector("#ruleList"),
-  emptyRules: document.querySelector("#emptyRules"),
-  status: document.querySelector("#status")
+  themeButton: $("#themeButton"),
+  settingsButton: $("#settingsButton"),
+  pausedNote: $("#pausedNote"),
+  resume: $("#resume"),
+  restrictedSite: $("#restrictedSite"),
+  siteContent: $("#siteContent"),
+  siteInitial: $("#siteInitial"),
+  siteHost: $("#siteHost"),
+  scope: $("#scope"),
+  sitePower: $("#sitePower"),
+  siteHint: $("#siteHint"),
+  faTiles: $("#faTiles"),
+  faScale: $("#faScale"),
+  faScaleOut: $("#faScaleOut"),
+  enTiles: $("#enTiles"),
+  dirState: $("#dirState"),
+  dirSeg: $("#dirSeg"),
+  fxPicker: $("#fxPicker"),
+  reducedNote: $("#reducedNote"),
+  shortcutKeys: $("#shortcutKeys"),
+  changeKey: $("#changeKey"),
+  status: $("#status"),
+  statusText: $("#statusText"),
+  undo: $("#undo"),
+  openLibrary: $("#openLibrary"),
+  openSites: $("#openSites"),
+  openSettings: $("#openSettings"),
+  fontCount: $("#fontCount"),
+  ruleCount: $("#ruleCount"),
+  scrim: $("#scrim"),
+  settingsSheet: $("#settingsSheet"),
+  librarySheet: $("#librarySheet"),
+  sitesSheet: $("#sitesSheet"),
+  themeSeg: $("#themeSeg"),
+  enabled: $("#enabled"),
+  showToast: $("#showToast"),
+  arabicScriptOnly: $("#arabicScriptOnly"),
+  protectIcons: $("#protectIcons"),
+  protectCode: $("#protectCode"),
+  allSitesAccess: $("#allSitesAccess"),
+  pickFont: $("#pickFont"),
+  fontFile: $("#fontFile"),
+  fontList: $("#fontList"),
+  ruleList: $("#ruleList"),
+  emptyRules: $("#emptyRules")
 };
 
 let state = null;
 let currentPage = null;
-let editingRuleId = null;
 let allSitesAccess = false;
+let tabDirection = "original";
+let statusTimer = null;
+let undoAction = null;
+const selection = { fontId: null, enFontId: null, faScale: 100, scope: "site" };
 const previewFamilies = new Map();
 const previewObserver = new IntersectionObserver((entries) => {
   for (const entry of entries) {
@@ -65,23 +106,24 @@ const previewObserver = new IntersectionObserver((entries) => {
     previewObserver.unobserve(glyph);
     loadPreviewFont(glyph.dataset.previewFont)
       .then((family) => {
-        if (family) glyph.style.fontFamily = `\"${family}\"`;
+        if (family) glyph.style.fontFamily = `"${family}", "Dastkhat Bar", sans-serif`;
       })
       .catch(() => {});
   }
 });
 
+// Apply the cached theme before the first paint.
+applyTheme(localStorage.getItem(THEME_CACHE_KEY) || "auto");
+
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
-
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE_NAME)) {
         database.createObjectStore(STORE_NAME, { keyPath: "id" });
       }
     };
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -137,17 +179,26 @@ function readAsDataUrl(blob) {
 }
 
 function formatBytes(bytes) {
-  if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} کیلوبایت`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
+  if (bytes < 1024 * 1024) return `${toPersianNumber(Math.ceil(bytes / 1024))} کیلوبایت`;
+  return `${toPersianNumber((bytes / (1024 * 1024)).toFixed(1))} مگابایت`;
 }
 
 function toPersianNumber(value) {
   return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[digit]);
 }
 
-function setStatus(message, isError = false) {
-  elements.status.textContent = message;
+function setStatus(message, isError = false, undo = null) {
+  clearTimeout(statusTimer);
+  undoAction = undo;
+  elements.statusText.textContent = message;
+  elements.undo.hidden = !undo;
   elements.status.classList.toggle("error", isError);
+  elements.status.hidden = !message;
+  if (!message) return;
+  statusTimer = setTimeout(() => {
+    elements.status.hidden = true;
+    undoAction = null;
+  }, undo || isError ? 6000 : 3500);
 }
 
 function normalizePage(rawUrl) {
@@ -177,6 +228,10 @@ function findMatchingRule() {
   ) || null;
 }
 
+function siteReady() {
+  return Boolean(findMatchingRule() && currentPage?.permissionGranted);
+}
+
 function ruleOrigin(rule) {
   try {
     if (rule.matchType === "page") return new URL(rule.value).origin;
@@ -195,10 +250,7 @@ function hasRuleForOrigin(origin) {
 
 async function disableOriginIfUnused(origin) {
   if (!origin || hasRuleForOrigin(origin)) return;
-  await chrome.runtime.sendMessage({
-    type: "FONTAK_DISABLE_ORIGIN",
-    origin
-  });
+  await chrome.runtime.sendMessage({ type: "FONTAK_DISABLE_ORIGIN", origin });
 }
 
 async function migrateLegacyFont() {
@@ -230,27 +282,31 @@ async function ensureBuiltinFont() {
     defaultFontId: null,
     fontLibraryRevision: 0
   });
-  const existingRecord = await getFontRecord(BUILTIN_FONT_ID);
+  let fonts = [...saved.fonts];
+  let changed = false;
 
-  if (!existingRecord?.dataUrl) {
-    const response = await fetch(chrome.runtime.getURL(BUILTIN_FONT_PATH));
-    if (!response.ok) throw new Error("Bundled Vazirmatn font is unavailable");
-    const blob = await response.blob();
-    const dataUrl = await readAsDataUrl(blob);
-    await putFontRecord({ ...BUILTIN_FONT_META, size: blob.size, dataUrl });
+  for (const [index, builtin] of BUILTIN_FONTS.entries()) {
+    const record = await getFontRecord(builtin.meta.id);
+    if (!record?.dataUrl) {
+      const response = await fetch(chrome.runtime.getURL(builtin.path));
+      if (!response.ok) throw new Error(`Bundled font is unavailable: ${builtin.path}`);
+      const blob = await response.blob();
+      const dataUrl = await readAsDataUrl(blob);
+      await putFontRecord({ ...builtin.meta, size: blob.size, dataUrl });
+      changed = true;
+    }
+    const existing = fonts.find((font) => font.id === builtin.meta.id);
+    if (!existing) {
+      fonts.splice(Math.min(index, fonts.length), 0, builtin.meta);
+      changed = true;
+    } else if (!existing.builtIn || existing.size !== builtin.meta.size) {
+      fonts = fonts.map((font) => font.id === builtin.meta.id ? { ...font, ...builtin.meta } : font);
+      changed = true;
+    }
   }
 
-  const existingMeta = saved.fonts.find((font) => font.id === BUILTIN_FONT_ID);
-  const fonts = existingMeta
-    ? saved.fonts.map((font) => font.id === BUILTIN_FONT_ID
-      ? { ...font, ...BUILTIN_FONT_META, builtIn: true }
-      : font)
-    : [BUILTIN_FONT_META, ...saved.fonts];
   const defaultFontId = saved.defaultFontId || BUILTIN_FONT_ID;
-  const metadataChanged = !existingMeta || !existingMeta.builtIn;
-  const defaultChanged = defaultFontId !== saved.defaultFontId;
-
-  if (metadataChanged || defaultChanged || !existingRecord?.dataUrl) {
+  if (changed || defaultFontId !== saved.defaultFontId) {
     await chrome.storage.local.set({
       fonts,
       defaultFontId,
@@ -269,20 +325,32 @@ async function loadState() {
     protectIcons: true,
     protectCode: true,
     arabicScriptOnly: false,
-    forceRtl: false
+    dirEffect: "glass",
+    showToast: true,
+    theme: "auto"
   });
+  if (!DIR_EFFECTS.includes(state.dirEffect)) state.dirEffect = "glass";
+  if (!THEMES.includes(state.theme)) state.theme = "auto";
 }
 
 async function loadCurrentPage() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentPage = normalizePage(tab?.url || "");
-  if (currentPage) {
-    currentPage.tabId = tab.id;
-    currentPage.permissionGranted = await chrome.permissions.contains({
-      origins: [`${currentPage.origin}/*`]
-    });
-    currentPage.frameOrigins = await discoverFrameOrigins(tab.id, currentPage.origin);
-  }
+  if (!currentPage) return;
+  currentPage.tabId = tab.id;
+  currentPage.permissionGranted = await chrome.permissions.contains({
+    origins: [`${currentPage.origin}/*`]
+  });
+  currentPage.frameOrigins = await discoverFrameOrigins(tab.id, currentPage.origin);
+}
+
+async function loadTabDirection() {
+  if (!currentPage) return;
+  const response = await chrome.runtime.sendMessage({
+    type: "FONTAK_GET_TAB_DIR",
+    tabId: currentPage.tabId
+  }).catch(() => null);
+  tabDirection = response?.dir === "rtl" ? "rtl" : "original";
 }
 
 function frameOriginList(values, pageOrigin) {
@@ -300,9 +368,8 @@ function frameOriginList(values, pageOrigin) {
   return [...origins].slice(0, 12);
 }
 
-// Cross-origin iframes on the page (e.g. muse.ai chat "pages" served from
-// htmlpreview.s.metaaiusercontent.com). Saving the rule asks for their access
-// too, so they keep the font after a reload or when new ones appear.
+// Cross-origin iframes on the page (e.g. muse.ai chat "pages"). Saving a rule
+// asks for their access too, so they keep the font after a reload.
 async function discoverFrameOrigins(tabId, pageOrigin) {
   const found = [];
   const { seenFrameOrigins } = await chrome.storage.local.get({ seenFrameOrigins: {} });
@@ -317,110 +384,232 @@ async function discoverFrameOrigins(tabId, pageOrigin) {
     });
     for (const result of results || []) found.push(...(result.result || []));
   } catch (_) {
-    // No access to the tab yet (e.g. chrome:// pages); stored reports still count.
+    // No access to the tab yet; stored reports still count.
   }
   return frameOriginList(found, pageOrigin);
 }
 
 async function loadAllSitesAccess() {
-  allSitesAccess = await chrome.permissions.contains({
-    origins: ALL_SITE_PATTERNS
-  });
+  allSitesAccess = await chrome.permissions.contains({ origins: ALL_SITE_PATTERNS });
 }
 
 async function loadPreviewFont(fontId) {
   if (!fontId) return null;
   if (previewFamilies.has(fontId)) return previewFamilies.get(fontId);
-
   const record = await getFontRecord(fontId);
   if (!record?.dataUrl) return null;
   const family = `FontakPreview_${fontId.replace(/[^a-zA-Z0-9_]/g, "_")}`;
-  const face = new FontFace(family, `url(\"${record.dataUrl}\")`);
+  const face = new FontFace(family, `url("${record.dataUrl}")`);
   await face.load();
   document.fonts.add(face);
   previewFamilies.set(fontId, family);
   return family;
 }
 
-async function updateSitePreview() {
-  const family = await loadPreviewFont(elements.siteFont.value).catch(() => null);
-  elements.sitePreview.style.fontFamily = family
-    ? `\"${family}\", Vazirmatn, sans-serif`
-    : "Vazirmatn, sans-serif";
+function syncSelectionFromRule() {
+  const rule = findMatchingRule();
+  const fontIds = new Set(state.fonts.map((font) => font.id));
+  const fallbackFont = fontIds.has(state.defaultFontId) ? state.defaultFontId : state.fonts[0]?.id || null;
+  selection.fontId = rule && fontIds.has(rule.fontId) ? rule.fontId : fallbackFont;
+  selection.enFontId = rule?.enFontId && fontIds.has(rule.enFontId) ? rule.enFontId : null;
+  selection.faScale = clampScale(rule?.faScale);
+  selection.scope = rule?.matchType === "page" ? "page" : "site";
 }
 
-function switchTab(tabName) {
-  document.querySelectorAll(".tab-button").forEach((button) => {
-    button.classList.toggle("active", button.dataset.tab === tabName);
+function clampScale(value) {
+  const number = Math.round(Number(value) || 100);
+  return Math.min(130, Math.max(90, number));
+}
+
+// ───────── theme ─────────
+function effectiveTheme(theme) {
+  if (theme !== "auto") return theme;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  const safeTheme = THEMES.includes(theme) ? theme : "auto";
+  if (safeTheme === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.dataset.theme = safeTheme;
+  localStorage.setItem(THEME_CACHE_KEY, safeTheme);
+  const dark = effectiveTheme(safeTheme) === "dark";
+  elements.themeButton.textContent = dark ? "☀" : "☾";
+  elements.themeSeg.querySelectorAll("button").forEach((button) => {
+    button.classList.toggle("on", button.dataset.theme === safeTheme);
   });
-  document.querySelectorAll(".tab-panel").forEach((panel) => {
-    panel.classList.toggle("active", panel.dataset.panel === tabName);
+}
+
+async function setTheme(theme) {
+  state.theme = theme;
+  applyTheme(theme);
+  await chrome.storage.local.set({ theme });
+}
+
+// ───────── render ─────────
+function tile(className, glyphText, label, { fontId = null, selected = false, latin = false } = {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `tile${selected ? " on" : ""}${className ? ` ${className}` : ""}`;
+  button.setAttribute("aria-pressed", String(selected));
+  const glyph = document.createElement("span");
+  glyph.className = `glyph${latin ? " en" : ""}`;
+  glyph.textContent = glyphText;
+  if (fontId) {
+    glyph.dataset.previewFont = fontId;
+    const family = previewFamilies.get(fontId);
+    if (family) glyph.style.fontFamily = `"${family}", "Dastkhat Bar", sans-serif`;
+    else previewObserver.observe(glyph);
+  }
+  const name = document.createElement("b");
+  name.textContent = label;
+  button.append(glyph, name);
+  return button;
+}
+
+function renderTiles() {
+  elements.faTiles.replaceChildren();
+  for (const font of state.fonts) {
+    const button = tile("", "آب", font.name, {
+      fontId: font.id,
+      selected: font.id === selection.fontId
+    });
+    button.dataset.faFont = font.id;
+    button.title = font.name;
+    elements.faTiles.append(button);
+  }
+  const add = tile("add", "+", "افزودن فونت");
+  add.dataset.addFont = "";
+  elements.faTiles.append(add);
+
+  elements.enTiles.replaceChildren();
+  const siteDefault = tile("", "Aa", "فونت سایت", {
+    selected: !selection.enFontId,
+    latin: true
   });
+  siteDefault.dataset.enFont = "";
+  siteDefault.title = "فونت خود سایت، بدون تغییر";
+  siteDefault.querySelector(".glyph").style.fontFamily = "Georgia, 'Times New Roman', serif";
+  elements.enTiles.append(siteDefault);
+  for (const font of state.fonts) {
+    const button = tile("", "Aa", font.name, {
+      fontId: font.id,
+      selected: font.id === selection.enFontId,
+      latin: true
+    });
+    button.dataset.enFont = font.id;
+    button.title = font.name;
+    elements.enTiles.append(button);
+  }
 }
 
 function renderSite() {
   elements.restrictedSite.hidden = Boolean(currentPage);
-  elements.currentSiteContent.hidden = !currentPage;
+  elements.siteContent.hidden = !currentPage;
   if (!currentPage) return;
 
   const rule = findMatchingRule();
-  const ready = Boolean(rule && currentPage.permissionGranted);
-  editingRuleId = rule?.id || null;
+  const ready = siteReady();
   elements.siteHost.textContent = currentPage.hostname;
-  elements.sitePath.textContent = currentPage.path;
-  elements.siteInitial.textContent = currentPage.hostname.charAt(0).toUpperCase();
-  elements.siteBadge.textContent = ready ? "فعال" : rule ? "نیاز به اجازه" : "غیرفعال";
-  elements.siteBadge.classList.toggle("active", ready);
-  elements.removeSite.hidden = !rule;
-  elements.saveSite.textContent = ready
-    ? "ذخیره تغییرات"
+  elements.siteHost.title = `${currentPage.hostname}${currentPage.path}`;
+  elements.siteInitial.textContent = currentPage.hostname.replace(/^www\./, "").charAt(0).toUpperCase();
+  elements.sitePower.checked = ready;
+  elements.scope.querySelectorAll("button").forEach((button) => {
+    button.classList.toggle("on", button.dataset.scope === selection.scope);
+    button.setAttribute("aria-checked", String(button.dataset.scope === selection.scope));
+  });
+
+  const fontName = state.fonts.find((font) => font.id === rule?.fontId)?.name;
+  elements.siteHint.classList.toggle("warn", Boolean(rule && !ready));
+  elements.siteHint.hidden = ready;
+  elements.sitePower.parentElement.title = ready
+    ? `${fontName || "فونت"} روی ${rule.matchType === "page" ? "همین صفحه" : "کل سایت"} فعال است.`
+    : "فونتک روی این سایت";
+  elements.siteHint.textContent = ready
+    ? ""
     : rule
-      ? "اعطای اجازه و فعال‌سازی"
-      : "فعال‌کردن برای این سایت";
+      ? "اجازه این سایت برداشته شده؛ کلید را روشن کن تا دوباره اجرا شود."
+      : "روی یک فونت بزن تا برای این سایت روشن شود.";
 
-  elements.siteFont.replaceChildren();
-  if (!state.fonts.length) {
-    elements.siteFont.append(new Option("اول یک فونت اضافه کن", ""));
-    elements.siteFont.disabled = true;
-    elements.saveSite.disabled = true;
-  } else {
-    for (const font of state.fonts) {
-      elements.siteFont.append(new Option(font.name, font.id));
-    }
-    elements.siteFont.disabled = false;
-    elements.saveSite.disabled = false;
-    elements.siteFont.value = rule?.fontId || state.defaultFontId || state.fonts[0].id;
-  }
-
-  elements.scopePage.checked = rule?.matchType === "page";
-  elements.scopeSite.checked = !elements.scopePage.checked;
-  updateSitePreview();
+  elements.faScale.value = String(selection.faScale);
+  elements.faScaleOut.textContent = `${toPersianNumber(selection.faScale)}٪`;
+  renderTiles();
 }
 
-function renderFonts() {
+function renderDirection() {
+  elements.dirSeg.querySelectorAll("button").forEach((button) => {
+    const on = button.dataset.dir === tabDirection;
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-checked", String(on));
+  });
+  const rule = findMatchingRule();
+  const saved = rule?.direction === "rtl";
+  elements.dirState.textContent = tabDirection === "rtl"
+    ? saved ? "ذخیره برای این سایت" : "فقط در همین تب"
+    : "حالت اصلی سایت";
+  elements.fxPicker.querySelectorAll("button").forEach((button) => {
+    const on = button.dataset.effect === state.dirEffect;
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-checked", String(on));
+  });
+  elements.reducedNote.hidden = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+async function renderShortcut() {
+  let shortcut = "";
+  try {
+    const commands = await chrome.commands.getAll();
+    shortcut = commands.find((command) => command.name === "toggle-direction")?.shortcut || "";
+  } catch (_) {
+    shortcut = "";
+  }
+  elements.shortcutKeys.replaceChildren();
+  if (!shortcut) {
+    const none = document.createElement("small");
+    none.textContent = "کلیدی تعریف نشده";
+    elements.shortcutKeys.append(none);
+    return;
+  }
+  const keys = shortcut.includes("+") ? shortcut.split("+") : [...shortcut];
+  for (const key of keys) {
+    const cap = document.createElement("kbd");
+    cap.textContent = key.trim();
+    elements.shortcutKeys.append(cap);
+  }
+}
+
+function renderSettings() {
+  elements.pausedNote.hidden = state.enabled;
+  elements.enabled.checked = state.enabled;
+  elements.showToast.checked = state.showToast;
+  elements.arabicScriptOnly.checked = state.arabicScriptOnly;
+  elements.protectIcons.checked = state.protectIcons;
+  elements.protectCode.checked = state.protectCode;
+  elements.allSitesAccess.checked = allSitesAccess;
   elements.fontCount.textContent = toPersianNumber(state.fonts.length);
-  elements.emptyFonts.hidden = state.fonts.length > 0;
-  previewObserver.disconnect();
+  elements.ruleCount.textContent = toPersianNumber(state.siteRules.length);
+  applyTheme(state.theme);
+}
+
+function listItem(glyphText, title, info, action) {
+  const item = document.createElement("article");
+  item.className = "list-item";
+  const glyph = document.createElement("span");
+  glyph.className = "item-glyph";
+  glyph.textContent = glyphText;
+  const copy = document.createElement("div");
+  copy.className = "item-copy";
+  const name = document.createElement("strong");
+  name.textContent = title;
+  const small = document.createElement("small");
+  small.textContent = info;
+  copy.append(name, small);
+  item.append(glyph, copy, action);
+  return { item, glyph };
+}
+
+function renderFontLibrary() {
   elements.fontList.replaceChildren();
-
   for (const font of state.fonts) {
-    const item = document.createElement("article");
-    item.className = "list-item";
-
-    const glyph = document.createElement("span");
-    glyph.className = "item-glyph";
-    glyph.textContent = "آ";
-    glyph.dataset.previewFont = font.id;
-
-    const copy = document.createElement("div");
-    copy.className = "item-copy";
-    const name = document.createElement("strong");
-    name.textContent = font.name;
-    const info = document.createElement("small");
-    const usageCount = state.siteRules.filter((rule) => rule.fontId === font.id).length;
-    info.textContent = `${formatBytes(font.size)} · ${toPersianNumber(usageCount)} آدرس`;
-    copy.append(name, info);
-
     let action;
     if (font.builtIn) {
       action = document.createElement("span");
@@ -435,68 +624,65 @@ function renderFonts() {
       action.setAttribute("aria-label", `حذف ${font.name}`);
       action.textContent = "×";
     }
-
-    item.append(glyph, copy, action);
-    elements.fontList.append(item);
+    const usage = state.siteRules.filter(
+      (rule) => rule.fontId === font.id || rule.enFontId === font.id
+    ).length;
+    const { item, glyph } = listItem(
+      "آ",
+      font.name,
+      `${formatBytes(font.size)} · ${toPersianNumber(usage)} سایت`,
+      action
+    );
+    glyph.dataset.previewFont = font.id;
     previewObserver.observe(glyph);
+    elements.fontList.append(item);
   }
 }
 
 function renderRules() {
-  elements.ruleCount.textContent = toPersianNumber(state.siteRules.length);
   elements.emptyRules.hidden = state.siteRules.length > 0;
   elements.ruleList.replaceChildren();
   const fontMap = new Map(state.fonts.map((font) => [font.id, font.name]));
-
   for (const rule of state.siteRules) {
-    const item = document.createElement("article");
-    item.className = "list-item";
-
-    const glyph = document.createElement("span");
-    glyph.className = "item-glyph";
-    glyph.textContent = rule.matchType === "page" ? "↳" : "◎";
-
-    const copy = document.createElement("div");
-    copy.className = "item-copy";
-    const name = document.createElement("strong");
-    name.textContent = rule.label;
-    const info = document.createElement("small");
-    info.textContent = `${rule.matchType === "page" ? "فقط همین صفحه" : "کل سایت"} · ${fontMap.get(rule.fontId) || "فونت حذف‌شده"}`;
-    copy.append(name, info);
-
     const remove = document.createElement("button");
     remove.className = "item-action";
     remove.type = "button";
     remove.dataset.deleteRule = rule.id;
-    remove.title = "حذف آدرس";
+    remove.title = "حذف";
     remove.setAttribute("aria-label", `حذف ${rule.label}`);
     remove.textContent = "×";
-
-    item.append(glyph, copy, remove);
+    const parts = [
+      rule.matchType === "page" ? "فقط همین صفحه" : "کل سایت",
+      fontMap.get(rule.fontId) || "فونت حذف شده"
+    ];
+    if (rule.enFontId && fontMap.has(rule.enFontId)) parts.push(`انگلیسی: ${fontMap.get(rule.enFontId)}`);
+    if (rule.direction === "rtl") parts.push("راست چین");
+    const { item } = listItem(rule.matchType === "page" ? "↳" : "◎", rule.label, parts.join(" · "), remove);
     elements.ruleList.append(item);
   }
-}
-
-function renderSettings() {
-  elements.enabled.checked = state.enabled;
-  elements.arabicScriptOnly.checked = state.arabicScriptOnly;
-  elements.forceRtl.checked = state.forceRtl;
-  elements.allSitesAccess.checked = allSitesAccess;
-  elements.protectIcons.checked = state.protectIcons;
-  elements.protectCode.checked = state.protectCode;
 }
 
 function render() {
   renderSettings();
   renderSite();
-  renderFonts();
+  renderDirection();
+  renderFontLibrary();
   renderRules();
 }
 
+// ───────── sheets ─────────
+function openSheet(sheet) {
+  for (const candidate of [elements.settingsSheet, elements.librarySheet, elements.sitesSheet]) {
+    candidate.classList.toggle("open", candidate === sheet);
+  }
+  elements.scrim.classList.toggle("open", Boolean(sheet));
+}
+
+// ───────── fonts ─────────
 async function addFont(file) {
   const extension = file.name.split(".").pop()?.toLowerCase();
   const type = FONT_TYPES[extension];
-  if (!type) throw new Error(`${file.name}: فرمت پشتیبانی نمی‌شود.`);
+  if (!type) throw new Error(`${file.name}: فرمت پشتیبانی نمی شود.`);
   if (!file.size || file.size > MAX_FONT_SIZE) {
     throw new Error(`${file.name}: حجم باید کمتر از ۱۰ مگابایت باشد.`);
   }
@@ -504,7 +690,7 @@ async function addFont(file) {
   const typedBlob = new Blob([file], { type: type.mime });
   const objectUrl = URL.createObjectURL(typedBlob);
   try {
-    const validationFace = new FontFace("FontakValidation", `url(\"${objectUrl}\")`);
+    const validationFace = new FontFace("FontakValidation", `url("${objectUrl}")`);
     await validationFace.load();
   } finally {
     URL.revokeObjectURL(objectUrl);
@@ -526,7 +712,6 @@ async function addFont(file) {
 }
 
 async function handleFontFiles(files) {
-  setStatus("");
   let added = 0;
   const errors = [];
   for (const file of files) {
@@ -556,39 +741,88 @@ async function handleFontFiles(files) {
   }
 }
 
-async function saveCurrentSite() {
-  if (!currentPage || !elements.siteFont.value) return;
+async function removeFont(fontId) {
+  const font = state.fonts.find((item) => item.id === fontId);
+  if (!font || font.builtIn) return;
+  const usageCount = state.siteRules.filter((rule) => rule.fontId === fontId).length;
+  const warning = usageCount
+    ? `این فونت روی ${toPersianNumber(usageCount)} سایت فعال است. فونت و آن سایت ها حذف شوند؟`
+    : `فونت «${font.name}» حذف شود؟`;
+  if (!confirm(warning)) return;
+
+  const affectedOrigins = new Set(
+    state.siteRules
+      .filter((rule) => rule.fontId === fontId)
+      .map(ruleOrigin)
+      .filter(Boolean)
+  );
+  await deleteFontRecord(fontId);
+  state.fonts = state.fonts.filter((item) => item.id !== fontId);
+  state.siteRules = state.siteRules
+    .filter((rule) => rule.fontId !== fontId)
+    .map((rule) => rule.enFontId === fontId ? { ...rule, enFontId: null } : rule);
+  if (state.defaultFontId === fontId) state.defaultFontId = state.fonts[0]?.id || null;
+  state.fontLibraryRevision = Date.now();
+  previewFamilies.delete(fontId);
+  await chrome.storage.local.set({
+    fonts: state.fonts,
+    siteRules: state.siteRules,
+    defaultFontId: state.defaultFontId,
+    fontLibraryRevision: state.fontLibraryRevision
+  });
+  for (const origin of affectedOrigins) await disableOriginIfUnused(origin);
+  syncSelectionFromRule();
+  render();
+  setStatus("فونت حذف شد.");
+}
+
+// ───────── site rule ─────────
+// Must be called straight from a user gesture: the permission request is the
+// first await so Chrome still sees the click.
+async function saveRule(patch = {}, { undoable = false, message = null } = {}) {
+  if (!currentPage) return false;
   const frameOrigins = currentPage.frameOrigins || [];
   const granted = await chrome.permissions.request({
     origins: [`${currentPage.origin}/*`, ...frameOrigins.map((origin) => `${origin}/*`)]
   });
   if (!granted) {
-    setStatus("بدون اجازه این سایت، فونتک نمی‌تواند فونت را اعمال کند.", true);
-    return;
+    setStatus("بدون اجازه این سایت، فونتک نمی تواند فونت را اعمال کند.", true);
+    render();
+    return false;
   }
   currentPage.permissionGranted = true;
 
-  const matchType = elements.scopePage.checked ? "page" : "site";
+  const previous = findMatchingRule();
+  const snapshot = undoable && previous ? structuredClone(state.siteRules) : null;
+  Object.assign(selection, patch);
+  if (!selection.fontId) {
+    setStatus("اول یک فونت فارسی به کتابخانه اضافه کن.", true);
+    return false;
+  }
+
+  const matchType = selection.scope === "page" ? "page" : "site";
   const value = matchType === "page" ? currentPage.pageKey : currentPage.siteKey;
   const label = matchType === "page"
     ? `${currentPage.hostname}${currentPage.path}`
     : currentPage.hostname;
-
   const previousFrames = state.siteRules
-    .filter((rule) => rule.id === editingRuleId || (rule.matchType === matchType && rule.value === value))
+    .filter((rule) => rule.id === previous?.id || (rule.matchType === matchType && rule.value === value))
     .flatMap((rule) => rule.frameOrigins || []);
   state.siteRules = state.siteRules.filter((rule) => {
-    if (rule.id === editingRuleId) return false;
+    if (rule.id === previous?.id) return false;
     return !(rule.matchType === matchType && rule.value === value);
   });
   const rule = {
-    id: editingRuleId || `rule-${crypto.randomUUID()}`,
+    id: previous?.id || `rule-${crypto.randomUUID()}`,
     matchType,
     value,
     label,
-    fontId: elements.siteFont.value,
+    fontId: selection.fontId,
+    enFontId: selection.enFontId || null,
+    faScale: clampScale(selection.faScale),
+    direction: previous?.direction === "rtl" ? "rtl" : "original",
     frameOrigins: [...new Set([...previousFrames, ...frameOrigins])].slice(0, 12),
-    addedAt: Date.now()
+    addedAt: previous?.addedAt || Date.now()
   };
   state.siteRules.unshift(rule);
   state.defaultFontId = rule.fontId;
@@ -603,28 +837,40 @@ async function saveCurrentSite() {
     origin: currentPage.origin,
     tabId: currentPage.tabId
   });
+  render();
   if (!activation?.ok) {
     setStatus("اجازه ذخیره شد، اما اجرای فونت روی صفحه ناموفق بود.", true);
-    return;
+    return false;
   }
-  editingRuleId = rule.id;
-  render();
-  setStatus(matchType === "page" ? "فونت برای همین صفحه ذخیره شد." : "فونت برای کل سایت ذخیره شد.");
+  const undo = snapshot
+    ? async () => {
+      state.siteRules = snapshot;
+      await chrome.storage.local.set({ siteRules: snapshot });
+      syncSelectionFromRule();
+      render();
+      setStatus("تغییر برگشت داده شد.");
+    }
+    : null;
+  setStatus(
+    message || (previous ? "ذخیره شد." : `فونتک برای ${matchType === "page" ? "همین صفحه" : "این سایت"} روشن شد.`),
+    false,
+    undo
+  );
+  return true;
 }
 
 async function removeCurrentRule() {
-  if (!editingRuleId) return;
-  const removedRule = state.siteRules.find((rule) => rule.id === editingRuleId);
-  const origin = ruleOrigin(removedRule) || currentPage?.origin;
-  state.siteRules = state.siteRules.filter((rule) => rule.id !== editingRuleId);
+  const rule = findMatchingRule();
+  if (!rule) return;
+  const origin = ruleOrigin(rule) || currentPage?.origin;
+  state.siteRules = state.siteRules.filter((item) => item.id !== rule.id);
   await chrome.storage.local.set({ siteRules: state.siteRules });
   await disableOriginIfUnused(origin);
   if (origin === currentPage?.origin && !hasRuleForOrigin(origin)) {
     currentPage.permissionGranted = false;
   }
-  editingRuleId = null;
   render();
-  setStatus("قانون این آدرس حذف شد.");
+  setStatus("فونتک روی این سایت خاموش شد.");
 }
 
 async function removeRule(ruleId) {
@@ -633,115 +879,150 @@ async function removeRule(ruleId) {
   state.siteRules = state.siteRules.filter((rule) => rule.id !== ruleId);
   await chrome.storage.local.set({ siteRules: state.siteRules });
   await disableOriginIfUnused(origin);
+  if (origin && origin === currentPage?.origin && !hasRuleForOrigin(origin)) {
+    currentPage.permissionGranted = false;
+  }
+  syncSelectionFromRule();
   render();
-  setStatus("آدرس از فهرست حذف شد.");
+  setStatus("سایت از فهرست حذف شد.");
 }
 
-async function removeFont(fontId) {
-  const font = state.fonts.find((item) => item.id === fontId);
-  if (!font || font.builtIn) return;
-  const usageCount = state.siteRules.filter((rule) => rule.fontId === fontId).length;
-  const warning = usageCount
-    ? `این فونت روی ${toPersianNumber(usageCount)} آدرس فعال است. فونت و آن قوانین حذف شوند؟`
-    : `فونت «${font.name}» حذف شود؟`;
-  if (!confirm(warning)) return;
-
-  const affectedOrigins = new Set(
-    state.siteRules
-      .filter((rule) => rule.fontId === fontId)
-      .map(ruleOrigin)
-      .filter(Boolean)
-  );
-  await deleteFontRecord(fontId);
-  state.fonts = state.fonts.filter((item) => item.id !== fontId);
-  state.siteRules = state.siteRules.filter((rule) => rule.fontId !== fontId);
-  if (state.defaultFontId === fontId) {
-    state.defaultFontId = state.fonts[0]?.id || null;
+// ───────── direction ─────────
+async function setDirection(direction) {
+  if (!currentPage) return;
+  const previousDirection = tabDirection;
+  tabDirection = direction;
+  renderDirection();
+  const response = await chrome.runtime.sendMessage({
+    type: "FONTAK_APPLY_DIR",
+    tabId: currentPage.tabId,
+    dir: direction
+  }).catch(() => null);
+  if (!response?.ok) {
+    tabDirection = previousDirection;
+    renderDirection();
+    setStatus("فونتک به این صفحه دسترسی ندارد؛ صفحه را یک بار تازه کن.", true);
+    return;
   }
-  state.fontLibraryRevision = Date.now();
-  previewFamilies.delete(fontId);
-  await chrome.storage.local.set({
-    fonts: state.fonts,
-    siteRules: state.siteRules,
-    defaultFontId: state.defaultFontId,
-    fontLibraryRevision: state.fontLibraryRevision
-  });
-  for (const origin of affectedOrigins) await disableOriginIfUnused(origin);
-  render();
-  setStatus("فونت حذف شد.");
+  const rule = findMatchingRule();
+  if (rule && siteReady()) {
+    state.siteRules = state.siteRules.map((item) => item.id === rule.id
+      ? { ...item, direction }
+      : item);
+    await chrome.storage.local.set({ siteRules: state.siteRules });
+  }
+  renderDirection();
+  renderRules();
 }
 
-document.querySelectorAll(".tab-button").forEach((button) => {
-  button.addEventListener("click", () => switchTab(button.dataset.tab));
+// ───────── events ─────────
+elements.themeButton.addEventListener("click", () => {
+  setTheme(effectiveTheme(state.theme) === "dark" ? "light" : "dark");
+});
+elements.themeSeg.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-theme]");
+  if (button) setTheme(button.dataset.theme);
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(state?.theme || "auto"));
+
+elements.settingsButton.addEventListener("click", () => openSheet(elements.settingsSheet));
+elements.openSettings.addEventListener("click", () => openSheet(elements.settingsSheet));
+elements.openLibrary.addEventListener("click", () => openSheet(elements.librarySheet));
+elements.openSites.addEventListener("click", () => openSheet(elements.sitesSheet));
+elements.scrim.addEventListener("click", () => openSheet(null));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && elements.scrim.classList.contains("open")) {
+    event.preventDefault();
+    openSheet(null);
+  }
 });
 
-elements.enabled.addEventListener("change", async () => {
-  state.enabled = elements.enabled.checked;
-  await chrome.storage.local.set({ enabled: state.enabled });
-  setStatus(state.enabled ? "همه قوانین فعال شدند." : "همه قوانین موقتاً متوقف شدند.");
+elements.undo.addEventListener("click", () => {
+  const action = undoAction;
+  undoAction = null;
+  elements.status.hidden = true;
+  action?.();
 });
 
-elements.allSitesAccess.addEventListener("change", async () => {
-  if (elements.allSitesAccess.checked) {
-    const granted = await chrome.permissions.request({
-      origins: ALL_SITE_PATTERNS
-    });
-    if (!granted) {
-      allSitesAccess = false;
-      elements.allSitesAccess.checked = false;
-      setStatus("دسترسی همه سایت‌ها تأیید نشد.", true);
-      return;
-    }
-
-    allSitesAccess = true;
-    const sync = await chrome.runtime.sendMessage({
-      type: "FONTAK_SYNC_RULE_ORIGINS"
-    });
-    if (currentPage && findMatchingRule()) {
-      currentPage.permissionGranted = true;
-      await chrome.runtime.sendMessage({
-        type: "FONTAK_ENABLE_ORIGIN",
-        origin: currentPage.origin,
-        tabId: currentPage.tabId
-      });
-    }
-    render();
-    setStatus(sync?.ok
-      ? "دسترسی یک‌باره فعال شد؛ دیگر اجازه جداگانه نمی‌پرسد."
-      : "دسترسی فعال شد؛ صفحه‌های باز را یک‌بار تازه‌سازی کن.");
-    return;
-  }
-
-  const confirmed = confirm(
-    "دسترسی یک‌باره لغو شود؟ سایت‌هایی که مجوز جداگانه ندارند دوباره اجازه خواهند خواست."
-  );
-  if (!confirmed) {
-    elements.allSitesAccess.checked = true;
-    return;
-  }
-
-  await chrome.permissions.remove({ origins: ALL_SITE_PATTERNS });
-  allSitesAccess = false;
-  const sync = await chrome.runtime.sendMessage({
-    type: "FONTAK_SYNC_RULE_ORIGINS"
-  });
-  await chrome.storage.local.set({ permissionRevision: Date.now() });
-  if (currentPage) {
-    currentPage.permissionGranted = await chrome.permissions.contains({
-      origins: [`${currentPage.origin}/*`]
-    });
-  }
+elements.resume.addEventListener("click", async () => {
+  state.enabled = true;
+  await chrome.storage.local.set({ enabled: true });
   render();
-  setStatus(sync?.ok
-    ? "دسترسی همه سایت‌ها لغو شد."
-    : "دسترسی لغو شد؛ صفحه‌های باز را یک‌بار تازه‌سازی کن.");
 });
 
-elements.siteFont.addEventListener("change", updateSitePreview);
-elements.saveSite.addEventListener("click", saveCurrentSite);
-elements.removeSite.addEventListener("click", removeCurrentRule);
+elements.sitePower.addEventListener("change", async () => {
+  if (elements.sitePower.checked) {
+    const ok = await saveRule();
+    if (!ok) elements.sitePower.checked = false;
+  } else {
+    await removeCurrentRule();
+  }
+});
+
+elements.scope.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-scope]");
+  if (!button || button.dataset.scope === selection.scope) return;
+  if (findMatchingRule()) {
+    saveRule({ scope: button.dataset.scope }, {
+      undoable: true,
+      message: button.dataset.scope === "page" ? "فقط برای همین صفحه ذخیره شد." : "برای کل سایت ذخیره شد."
+    });
+  } else {
+    selection.scope = button.dataset.scope;
+    renderSite();
+  }
+});
+
+elements.faTiles.addEventListener("click", (event) => {
+  const button = event.target.closest(".tile");
+  if (!button) return;
+  if ("addFont" in button.dataset) {
+    elements.fontFile.click();
+    return;
+  }
+  const fontId = button.dataset.faFont;
+  if (siteReady() && fontId === selection.fontId) return;
+  saveRule({ fontId }, { undoable: true });
+});
+
+elements.enTiles.addEventListener("click", (event) => {
+  const button = event.target.closest(".tile");
+  if (!button) return;
+  const enFontId = button.dataset.enFont || null;
+  if (siteReady() && enFontId === selection.enFontId) return;
+  saveRule({ enFontId }, { undoable: true });
+});
+
+elements.faScale.addEventListener("input", () => {
+  elements.faScaleOut.textContent = `${toPersianNumber(elements.faScale.value)}٪`;
+});
+elements.faScale.addEventListener("change", () => {
+  const faScale = clampScale(elements.faScale.value);
+  if (siteReady()) saveRule({ faScale }, { undoable: true });
+  else {
+    selection.faScale = faScale;
+    setStatus("برای اعمال اندازه، فونتک را روی این سایت روشن کن.");
+  }
+});
+
+elements.dirSeg.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-dir]");
+  if (button && button.dataset.dir !== tabDirection) setDirection(button.dataset.dir);
+});
+
+elements.fxPicker.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-effect]");
+  if (!button) return;
+  state.dirEffect = button.dataset.effect;
+  renderDirection();
+  await chrome.storage.local.set({ dirEffect: state.dirEffect });
+});
+
+elements.changeKey.addEventListener("click", () => {
+  chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+});
+
 elements.pickFont.addEventListener("click", () => elements.fontFile.click());
-
 elements.fontFile.addEventListener("change", async () => {
   const files = [...elements.fontFile.files];
   elements.fontFile.value = "";
@@ -758,9 +1039,16 @@ elements.ruleList.addEventListener("click", (event) => {
   if (button) removeRule(button.dataset.deleteRule);
 });
 
+elements.enabled.addEventListener("change", async () => {
+  state.enabled = elements.enabled.checked;
+  await chrome.storage.local.set({ enabled: state.enabled });
+  renderSettings();
+  setStatus(state.enabled ? "فونتک روشن شد." : "فونتک روی همه سایت ها موقتا متوقف شد.");
+});
+
 for (const [element, key] of [
+  [elements.showToast, "showToast"],
   [elements.arabicScriptOnly, "arabicScriptOnly"],
-  [elements.forceRtl, "forceRtl"],
   [elements.protectIcons, "protectIcons"],
   [elements.protectCode, "protectCode"]
 ]) {
@@ -771,14 +1059,76 @@ for (const [element, key] of [
   });
 }
 
+elements.allSitesAccess.addEventListener("change", async () => {
+  if (elements.allSitesAccess.checked) {
+    const granted = await chrome.permissions.request({ origins: ALL_SITE_PATTERNS });
+    if (!granted) {
+      allSitesAccess = false;
+      elements.allSitesAccess.checked = false;
+      setStatus("دسترسی همه سایت ها تایید نشد.", true);
+      return;
+    }
+    allSitesAccess = true;
+    const sync = await chrome.runtime.sendMessage({ type: "FONTAK_SYNC_RULE_ORIGINS" });
+    if (currentPage && findMatchingRule()) {
+      currentPage.permissionGranted = true;
+      await chrome.runtime.sendMessage({
+        type: "FONTAK_ENABLE_ORIGIN",
+        origin: currentPage.origin,
+        tabId: currentPage.tabId
+      });
+    }
+    render();
+    setStatus(sync?.ok
+      ? "دسترسی یک باره فعال شد؛ دیگر اجازه جداگانه نمی پرسد."
+      : "دسترسی فعال شد؛ صفحه های باز را یک بار تازه کن.");
+    return;
+  }
+
+  if (!confirm("دسترسی یک باره لغو شود؟ سایت هایی که مجوز جداگانه ندارند دوباره اجازه خواهند خواست.")) {
+    elements.allSitesAccess.checked = true;
+    return;
+  }
+  await chrome.permissions.remove({ origins: ALL_SITE_PATTERNS });
+  allSitesAccess = false;
+  const sync = await chrome.runtime.sendMessage({ type: "FONTAK_SYNC_RULE_ORIGINS" });
+  await chrome.storage.local.set({ permissionRevision: Date.now() });
+  if (currentPage) {
+    currentPage.permissionGranted = await chrome.permissions.contains({
+      origins: [`${currentPage.origin}/*`]
+    });
+  }
+  render();
+  setStatus(sync?.ok
+    ? "دسترسی همه سایت ها لغو شد."
+    : "دسترسی لغو شد؛ صفحه های باز را یک بار تازه کن.");
+});
+
+// Matrix thumbnail rain.
+const matrixRows = document.querySelectorAll(".t-matrix em");
+const MATRIX_GLYPHS = "ابپتجچسشکگمنی01ABCDEFKMRSTX";
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  setInterval(() => {
+    for (const row of matrixRows) {
+      row.textContent = Array.from(
+        { length: 14 },
+        () => MATRIX_GLYPHS[(Math.random() * MATRIX_GLYPHS.length) | 0]
+      ).join("");
+    }
+  }, 120);
+}
+
 async function initialize() {
   await migrateLegacyFont();
   await ensureBuiltinFont();
   await Promise.all([loadState(), loadCurrentPage(), loadAllSitesAccess()]);
+  await loadTabDirection();
+  syncSelectionFromRule();
   render();
+  await renderShortcut();
 }
 
 initialize().catch((error) => {
   console.error(error);
-  setStatus("راه‌اندازی فونتک ناموفق بود.", true);
+  setStatus("راه اندازی فونتک ناموفق بود.", true);
 });

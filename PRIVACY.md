@@ -29,7 +29,7 @@ Data remains in the local Chrome profile until the user deletes a font or websit
 
 - `storage`: saves preferences, font metadata, and website rules locally.
 - `unlimitedStorage`: allows users to keep multiple local font files without the standard extension storage quota interrupting the feature.
-- Website access: applies the selected font and RTL styles to websites. Fontak only changes a page when the user has created a matching rule.
+- Website access: applies the selected font and RTL styles to websites. Fontak only changes a page when the user has created a matching rule, or when the user presses the smart-direction keyboard shortcut (Option+R by default) on the current tab. The shortcut uses Chrome's activeTab permission, affects only that tab until it is reloaded, and reads page text locally only to find Persian, Arabic, and Urdu blocks to right-align.
 
 ### Changes
 
@@ -54,7 +54,7 @@ Privacy questions can be submitted through the [Fontak issue tracker](https://gi
 - نام دامنه یا مسیر صفحه‌هایی که کاربر شخصاً اضافه کرده است و فونت انتخاب‌شده برای هر قانون؛
 - دامنه قاب های داخلی (iframe) صفحه هایی که کاربر برایشان قانون ساخته است، تا فونت داخل آن قاب ها هم اعمال شود.
 
-فونتک URL صفحه فعلی را فقط برای تشخیص قانون ساخته شده توسط کاربر بررسی می کند. در صفحه هایی که قانون دارند، فونتک متن صفحه را فقط به صورت محلی و داخل مرورگر بررسی می کند تا حروف فارسی، عربی و اردو را پیدا کند و فونت را روی آن ها اعمال کند. این بررسی شامل متنی هم می شود که کاربر در کادرهای متن و ویرایشگرها تایپ می کند، تا فونت هنگام تایپ هم اعمال شود. این متن هرگز ذخیره، کپی، ثبت یا ارسال نمی شود. فونتک فیلدهای رمز عبور، Cookie ها، تاریخچه مرور یا اطلاعات ورود را نمی خواند.
+فونتک URL صفحه فعلی را فقط برای تشخیص قانون ساخته شده توسط کاربر بررسی می کند. در صفحه هایی که قانون دارند، فونتک متن صفحه را فقط به صورت محلی و داخل مرورگر بررسی می کند تا حروف فارسی، عربی و اردو را پیدا کند و فونت را روی آن ها اعمال کند. این بررسی شامل متنی هم می شود که کاربر در کادرهای متن و ویرایشگرها تایپ می کند، تا فونت هنگام تایپ هم اعمال شود. این متن هرگز ذخیره، کپی، ثبت یا ارسال نمی شود. علاوه بر این، وقتی کاربر کلید میانبر راست چین هوشمند (پیش فرض `Option+R`) را روی تب فعلی می زند، فونتک با مجوز `activeTab` فقط همان تب را تا زمان تازه شدن صفحه تغییر می دهد و متن صفحه را فقط به صورت محلی بررسی می کند تا بلوک های فارسی، عربی و اردو را راست چین کند. فونتک فیلدهای رمز عبور، Cookie ها، تاریخچه مرور یا اطلاعات ورود را نمی خواند.
 
 ### انتقال و اشتراک‌گذاری داده
 

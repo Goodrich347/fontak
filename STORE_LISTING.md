@@ -27,7 +27,9 @@
 - حفظ فونت زبان‌های دیگر، آیکون‌ها و قطعه‌های کد
 - راست‌به‌چپ کردن اختیاری صفحه‌های انتخاب‌شده
 - پشتیبانی از Shadow DOM باز و iframe ها، حتی iframe هایی که از دامنه دیگری لود می شوند (مثل صفحه های ساخته شده داخل چت)
-- فونت داخلی Vazirmatn، آماده استفاده بدون بارگذاری فایل
+- فونت های داخلی وزیرمتن و دستخط، آماده استفاده بدون بارگذاری فایل
+- راست چین هوشمند فقط برای بلوک های فارسی با کلید `Option+R` و افکت های شیشه و ماتریکس
+- فونت انگلیسی جدا، اندازه جدا برای حروف فارسی و تم شب
 - اعمال زنده و بدون Reload با پردازش غیرمسدودکننده در Gmail و برنامه‌های وب پویا
 - توقف موقت تمام قوانین با یک کلید
 - دسترسی اختیاری یک‌باره به همه سایت‌ها برای حذف درخواست‌های تکراری مجوز
@@ -70,7 +72,9 @@ Key features:
 - Preserve fonts used by other languages, icons, and code blocks
 - Optionally force RTL direction on selected pages
 - Support open Shadow DOM and iframes, including embedded frames loaded from another domain (e.g. pages rendered inside AI chat apps)
-- Bundled Vazirmatn font, ready to use without importing a file
+- Bundled Vazirmatn and Dastkhat fonts, ready to use without importing a file
+- Smart right-align for Persian blocks only, with an Option+R shortcut and glass or matrix effects
+- Separate Latin font, Persian size control, and dark theme
 - Apply changes live without a reload using non-blocking processing on Gmail and dynamic web apps
 - Pause every saved rule with one switch
 - Optionally grant all-sites access once to avoid future per-site permission prompts
@@ -96,11 +100,15 @@ Required because users can import multiple font files, and their combined local 
 
 ### Permission justification — activeTab
 
-Required to read the active tab's URL only when the user opens Fontak, so the popup can display and add the current website or page. Access is temporary and begins with the user's explicit action.
+Required to read the active tab's URL only when the user opens Fontak, so the popup can display and add the current website or page. Access is temporary and begins with the user's explicit action. It is also used when the user presses Fontak's smart-direction keyboard shortcut (Option+R by default): only then is the content script injected into that one tab to right-align Persian blocks, until the page is reloaded.
 
 ### Permission justification — scripting
 
 Required to inject Fontak's packaged font and optional RTL scripts into a website only after the user has explicitly granted access to that origin. Fontak does not download or execute remote code.
+
+### Web accessible resource
+
+Only the bundled Dastkhat font file (`assets/DastkhatBar-Variable.woff2`) is exposed, with `use_dynamic_url`, so the on-page confirmation toast can use Fontak's own font.
 
 ### Permission justification — optional host access
 
@@ -134,7 +142,7 @@ By default, Fontak requests access to one `http://` or `https://` origin only wh
 ## Test instructions for reviewer
 
 1. Open any regular `https://` webpage.
-2. Open Fontak. The bundled Vazirmatn font is already available; optionally import any local TTF, OTF, WOFF, or WOFF2 font from the Fonts tab.
+2. Open Fontak. The bundled Vazirmatn and Dastkhat fonts are already available; optionally import any local TTF, OTF, WOFF, or WOFF2 font from the Fonts tab.
 3. A Persian test sentence: سلام دنیا، این یک متن آزمایشی است.
 4. On the Current Site tab, select a font, choose Entire Site or This Page Only, and save the rule.
 5. Confirm that the selected page uses the imported font.

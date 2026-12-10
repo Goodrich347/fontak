@@ -339,9 +339,24 @@ function contentSettings(settings) {
   return {
     protectIcons: Boolean(settings.protectIcons),
     protectCode: Boolean(settings.protectCode),
-    arabicScriptOnly: Boolean(settings.arabicScriptOnly),
-    forceRtl: Boolean(settings.forceRtl)
+    arabicScriptOnly: Boolean(settings.arabicScriptOnly)
   };
+}
+
+function clampScale(value) {
+  const number = Math.round(Number(value) || 100);
+  return Math.min(130, Math.max(90, number));
+}
+
+function ruleDirection(rule, settings) {
+  if (rule?.direction === "rtl" || rule?.direction === "original") return rule.direction;
+  return settings.forceRtl ? "rtl" : "original";
+}
+
+function fontPayload(font) {
+  return font?.dataUrl
+    ? { id: font.id, dataUrl: font.dataUrl, format: font.format, name: font.name }
+    : null;
 }
 
 function isTrustedExtensionPage(sender) {
@@ -393,15 +408,16 @@ async function getPayload(sender) {
     return { enabled: false, settings: safeSettings, error: "FONT_DATA_NOT_FOUND" };
   }
 
+  const latinMeta = rule.enFontId && settings.fonts.find((item) => item.id === rule.enFontId);
+  const latinFont = latinMeta ? await readFont(rule.enFontId) : null;
+
   return {
     enabled: true,
     settings: safeSettings,
-    font: {
-      id: font.id,
-      dataUrl: font.dataUrl,
-      format: font.format,
-      name: font.name
-    }
+    font: fontPayload(font),
+    enFont: fontPayload(latinFont),
+    faScale: clampScale(rule.faScale),
+    direction: ruleDirection(rule, settings)
   };
 }
 
@@ -409,7 +425,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const privilegedMessage = [
     "FONTAK_ENABLE_ORIGIN",
     "FONTAK_DISABLE_ORIGIN",
-    "FONTAK_SYNC_RULE_ORIGINS"
+    "FONTAK_SYNC_RULE_ORIGINS",
+    "FONTAK_APPLY_DIR",
+    "FONTAK_GET_TAB_DIR"
   ].includes(message?.type);
 
   if (privilegedMessage && !isTrustedExtensionPage(sender)) {
@@ -447,6 +465,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "FONTAK_APPLY_DIR") {
+    setTabDirection(message.tabId, message.dir)
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false, error: "APPLY_DIR_FAILED" }));
+    return true;
+  }
+
+  if (message?.type === "FONTAK_GET_TAB_DIR") {
+    getTabDirection(message.tabId)
+      .then((dir) => sendResponse({ ok: true, dir }))
+      .catch(() => sendResponse({ ok: true, dir: "original" }));
+    return true;
+  }
+
   if (message?.type === "FONTAK_FRAME_ORIGINS") {
     handleFrameReport(sender, message.origins)
       .catch((error) => console.warn("Fontak: frame report failed.", error))
@@ -474,7 +506,101 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changes.siteRules) syncFrameScripts();
 });
 
+// ───────── Smart direction shortcut (Option+R by default) ─────────
+// Pressing the command grants activeTab, so it also works on sites without a
+// saved rule. The result lives only in that tab until it is reloaded.
+const DIR_EFFECTS = ["glass", "matrix", "none"];
+
+async function ensureTabScripts(tabId) {
+  if (!Number.isInteger(tabId)) return false;
+  try {
+    await chrome.tabs.sendMessage(tabId, { type: "FONTAK_PING" }, { frameId: 0 });
+    return true;
+  } catch (_) {
+    // Not injected yet.
+  }
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      files: ["content.js"],
+      injectImmediately: true
+    });
+  } catch (_) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ["content.js"],
+        injectImmediately: true
+      });
+    } catch (error) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function getTabDirection(tabId) {
+  try {
+    const response = await chrome.tabs.sendMessage(
+      tabId,
+      { type: "FONTAK_GET_DIR" },
+      { frameId: 0 }
+    );
+    return response?.dir === "rtl" ? "rtl" : "original";
+  } catch (_) {
+    return "original";
+  }
+}
+
+async function setTabDirection(tabId, rawDir) {
+  if (!await ensureTabScripts(tabId)) return { ok: false, error: "NO_ACCESS" };
+  const prefs = await chrome.storage.local.get({ dirEffect: "glass", showToast: true });
+  const dir = rawDir === "rtl" ? "rtl" : "original";
+  await chrome.tabs.sendMessage(tabId, {
+    type: "FONTAK_SET_DIR",
+    dir,
+    effect: DIR_EFFECTS.includes(prefs.dirEffect) ? prefs.dirEffect : "glass",
+    toast: prefs.showToast !== false
+  });
+  return { ok: true, dir };
+}
+
+async function toggleTabDirection(tab) {
+  let tabId = tab?.id;
+  if (!Number.isInteger(tabId)) {
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+    tabId = active?.id;
+  }
+  if (!await ensureTabScripts(tabId)) return;
+  const current = await getTabDirection(tabId);
+  await setTabDirection(tabId, current === "rtl" ? "original" : "rtl");
+}
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== "toggle-direction") return;
+  toggleTabDirection(tab).catch((error) => {
+    console.warn("Fontak: direction toggle failed.", error);
+  });
+});
+
+// 2.5.x had one global "force RTL" switch; it becomes per-rule smart RTL.
+async function migrateForceRtl() {
+  const { forceRtl, siteRules } = await chrome.storage.local.get({
+    forceRtl: false,
+    siteRules: []
+  });
+  if (!forceRtl) return;
+  await chrome.storage.local.set({
+    siteRules: siteRules.map((rule) => rule.direction ? rule : { ...rule, direction: "rtl" }),
+    forceRtl: false
+  });
+}
+
 chrome.runtime.onStartup.addListener(restoreRuleOrigins);
 chrome.runtime.onInstalled.addListener((details) => {
-  if (["install", "update"].includes(details.reason)) restoreRuleOrigins();
+  if (["install", "update"].includes(details.reason)) {
+    migrateForceRtl()
+      .catch((error) => console.warn("Fontak: migration failed.", error))
+      .finally(restoreRuleOrigins);
+  }
 });
